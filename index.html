@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PALMORA Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slate: { 700: '#334155', 800: '#1e293b', 900: '#0f172a', 950: '#020617' },
+                        emerald: { 400: '#34d399', 500: '#10b981' },
+                        amber: { 400: '#fbbf24', 500: '#f59e0b' },
+                        red: { 400: '#f87171', 500: '#ef4444' },
+                        blue: { 400: '#60a5fa', 500: '#3b82f6' }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        .animate-spin-slow { animation: spin 3s linear infinite; }
+        @keyframes dash {
+            to { stroke-dashoffset: 0; }
+        }
+        .animate-dash { animation: dash 2s linear infinite; }
+        
+        /* Utility classes for sensor states */
+        .sensor-on-emerald { color: #34d399; background-color: rgba(52, 211, 153, 0.1); border-color: rgba(16, 185, 129, 0.2); }
+        .sensor-on-amber { color: #fbbf24; background-color: rgba(251, 191, 36, 0.1); border-color: rgba(245, 158, 11, 0.2); }
+        .sensor-off { color: #64748b; background-color: #0f172a; border-color: #1e293b; }
+
+        /* Toast Animation */
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        .toast-enter { animation: slideInRight 0.3s ease-out forwards; }
+        .toast-exit { animation: fadeOut 0.5s ease-out forwards; }
+
+        /* Form Controls */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #10b981;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #10b981;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 font-sans overflow-hidden flex h-screen relative">
+
+    <!-- OVERLAY MOBILE SIDEBAR -->
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-950/80 z-30 hidden lg:hidden backdrop-blur-sm transition-opacity"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-slate-950 border-r border-slate-800 flex flex-col transition-transform duration-300 ease-in-out transform -translate-x-full lg:translate-x-0 h-full">
+        <div class="h-16 flex items-center justify-between lg:justify-start px-6 border-b border-slate-800">
+            <div class="flex items-center">
+                <i data-lucide="leaf" class="w-8 h-8 text-emerald-500 mr-3"></i>
+                <span class="text-xl font-bold tracking-wider text-white">PALMORA</span>
+            </div>
+            <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+        </div>
+        <nav class="flex-1 py-6 flex flex-col gap-2 px-3 overflow-y-auto custom-scrollbar">
+            <button onclick="switchTab('view-dashboard', this)" class="nav-btn w-full flex items-center px-4 py-3 rounded-xl transition-all bg-emerald-500/10 text-emerald-400 justify-start">
+                <i data-lucide="layout-dashboard"></i>
+                <span class="ml-3 font-medium text-sm">Dashboard</span>
+            </button>
+            <button onclick="switchTab('view-analytics', this)" class="nav-btn w-full flex items-center px-4 py-3 rounded-xl transition-all text-slate-500 hover:bg-slate-800 hover:text-slate-300 justify-start">
+                <i data-lucide="bar-chart-3"></i>
+                <span class="ml-3 font-medium text-sm">Analytics Hub</span>
+            </button>
+            <button onclick="switchTab('view-batch', this)" class="nav-btn w-full flex items-center px-4 py-3 rounded-xl transition-all text-slate-500 hover:bg-slate-800 hover:text-slate-300 justify-start">
+                <i data-lucide="box"></i>
+                <span class="ml-3 font-medium text-sm">Batch & Logistik</span>
+            </button>
+            <button onclick="switchTab('view-settings', this)" class="nav-btn w-full flex items-center px-4 py-3 rounded-xl transition-all text-slate-500 hover:bg-slate-800 hover:text-slate-300 justify-start">
+                <i data-lucide="settings"></i>
+                <span class="ml-3 font-medium text-sm">Pengaturan Sistem</span>
+            </button>
+        </nav>
+        <div class="p-4 border-t border-slate-800 flex items-center justify-start">
+            <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0">
+                <span class="text-sm font-bold text-emerald-400">OP</span>
+            </div>
+            <div class="ml-3 truncate">
+                <p class="text-sm font-medium text-white truncate">Operator 1</p>
+                <p class="text-xs text-slate-400 truncate">Shift Pagi - Aktif</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden bg-slate-900 w-full relative">
+        
+        <!-- HEADER -->
+        <header class="h-16 bg-slate-900/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between px-4 lg:px-6 shrink-0 z-20">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+                <div>
+                    <h1 id="header-title" class="text-lg lg:text-xl font-semibold text-white">SmartControl Dashboard</h1>
+                    <p class="hidden sm:block text-xs text-slate-400">Pusat Manajemen Nanoselulosa TKKS</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 lg:gap-4">
+                <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700">
+                    <span class="relative flex h-3 w-3">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs font-medium text-emerald-400">Server IoT Online</span>
+                </div>
+                
+                <!-- Superpower: Export Data -->
+                <button onclick="exportData()" class="hidden sm:flex relative p-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700 group" title="Export Laporan">
+                    <i data-lucide="download" id="icon-export" class="w-5 h-5 text-slate-300 group-hover:text-emerald-400"></i>
+                </button>
+
+                <!-- Superpower: Fullscreen Toggle -->
+                <button onclick="toggleFullscreen()" class="relative p-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700 group" title="Layar Penuh">
+                    <i data-lucide="maximize" id="icon-fullscreen" class="w-5 h-5 text-slate-300 group-hover:text-white"></i>
+                </button>
+
+                <button class="relative p-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700">
+                    <i data-lucide="bell" class="w-5 h-5 text-slate-300"></i>
+                    <span class="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border-2 border-slate-800"></span>
+                </button>
+            </div>
+        </header>
+
+        <!-- VIEW CONTAINER (Tab Content) -->
+        <div class="flex-1 overflow-y-auto custom-scrollbar p-4 lg:p-6 w-full">
+            
+            <!-- VIEW 1: DASHBOARD (Default) -->
+            <div id="view-dashboard" class="tab-content block pb-10">
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    
+                    <!-- 1. SMART CONTROL & AUTOPROCESS -->
+                    <div class="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-5 flex flex-col shadow-xl">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i data-lucide="cpu" class="text-emerald-400"></i>
+                            <h2 class="text-sm font-semibold text-slate-200 tracking-wide">Sistem Kontrol</h2>
+                        </div>
+                        <div class="flex-1 flex flex-col items-center py-4">
+                            <button id="btn-power" onclick="toggleSystem()" class="w-24 h-24 rounded-full flex items-center justify-center mb-6 transition-all duration-300 shadow-lg border-4 bg-emerald-500 border-emerald-400/30 text-white shadow-emerald-500/20 hover:scale-105 active:scale-95">
+                                <i data-lucide="power" id="icon-power" class="w-10 h-10 animate-pulse"></i>
+                            </button>
+                            <h3 id="text-sys-status" class="text-2xl font-bold text-white mb-1">SISTEM AKTIF</h3>
+                            <p class="text-sm text-slate-400 mb-8">Status Operasional Ekstraksi</p>
+                            
+                            <div class="w-full bg-slate-900 rounded-lg p-1 flex relative">
+                                <div id="slider-mode" class="absolute h-8 w-1/2 bg-slate-700 rounded-md transition-transform duration-300 ease-in-out translate-x-full"></div>
+                                <button onclick="setMode(false)" id="btn-manual" class="flex-1 z-10 py-1.5 text-sm font-medium transition-colors text-slate-400 hover:text-slate-200">
+                                    Manual
+                                </button>
+                                <button onclick="setMode(true)" id="btn-auto" class="flex-1 z-10 py-1.5 text-sm font-medium transition-colors flex items-center justify-center gap-1.5 text-emerald-400">
+                                    <i data-lucide="refresh-ccw" id="icon-auto" class="w-3.5 h-3.5 animate-spin-slow"></i>
+                                    AutoProcess IoT
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. LIVESENSE PARAMETERS -->
+                    <div class="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-5 flex flex-col shadow-xl xl:col-span-2">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i data-lucide="activity" class="text-emerald-400"></i>
+                            <h2 class="text-sm font-semibold text-slate-200 tracking-wide">LiveSense Parameters</h2>
+                        </div>
+                        <div class="flex-1 grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4 h-full">
+                            
+                            <!-- Temp -->
+                            <div id="card-temp" class="rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-on-emerald">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div class="p-1.5 lg:p-2 rounded-lg bg-slate-900/50 backdrop-blur-sm"><i data-lucide="thermometer" id="icon-temp" class="w-4 h-4 lg:w-5 lg:h-5"></i></div>
+                                    <span id="badge-temp" class="text-[9px] lg:text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-full bg-slate-900/50">Normal</span>
+                                </div>
+                                <div>
+                                    <p id="label-temp" class="text-[10px] lg:text-xs mb-1 text-slate-400">Suhu Reaktor</p>
+                                    <div class="flex items-baseline gap-1">
+                                        <span id="val-temp" class="text-xl lg:text-2xl font-bold text-white">85.4</span>
+                                        <span id="unit-temp" class="text-xs text-slate-400">°C</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Humidity -->
+                            <div id="card-hum" class="rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-on-emerald">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div class="p-1.5 lg:p-2 rounded-lg bg-slate-900/50 backdrop-blur-sm"><i data-lucide="droplets" id="icon-hum" class="w-4 h-4 lg:w-5 lg:h-5"></i></div>
+                                    <span id="badge-hum" class="text-[9px] lg:text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-full bg-slate-900/50">Optimal</span>
+                                </div>
+                                <div>
+                                    <p id="label-hum" class="text-[10px] lg:text-xs mb-1 text-slate-400">Kelembaban</p>
+                                    <div class="flex items-baseline gap-1">
+                                        <span id="val-hum" class="text-xl lg:text-2xl font-bold text-white">42.1</span>
+                                        <span id="unit-hum" class="text-xs text-slate-400">%</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Pressure -->
+                            <div id="card-press" class="rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-on-amber">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div class="p-1.5 lg:p-2 rounded-lg bg-slate-900/50 backdrop-blur-sm"><i data-lucide="gauge" id="icon-press" class="w-4 h-4 lg:w-5 lg:h-5"></i></div>
+                                    <span id="badge-press" class="text-[9px] lg:text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-full bg-slate-900/50">Tinggi</span>
+                                </div>
+                                <div>
+                                    <p id="label-press" class="text-[10px] lg:text-xs mb-1 text-slate-400">Tekanan</p>
+                                    <div class="flex items-baseline gap-1">
+                                        <span id="val-press" class="text-xl lg:text-2xl font-bold text-white">1.20</span>
+                                        <span id="unit-press" class="text-xs text-slate-400">Bar</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- pH -->
+                            <div id="card-ph" class="rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-on-emerald">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div class="p-1.5 lg:p-2 rounded-lg bg-slate-900/50 backdrop-blur-sm"><i data-lucide="activity" id="icon-ph" class="w-4 h-4 lg:w-5 lg:h-5"></i></div>
+                                    <span id="badge-ph" class="text-[9px] lg:text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-full bg-slate-900/50">Stabil</span>
+                                </div>
+                                <div>
+                                    <p id="label-ph" class="text-[10px] lg:text-xs mb-1 text-slate-400">Level pH</p>
+                                    <div class="flex items-baseline gap-1">
+                                        <span id="val-ph" class="text-xl lg:text-2xl font-bold text-white">6.8</span>
+                                        <span id="unit-ph" class="text-xs text-slate-400"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- 3. BATCH TRACKER & QUALITY SENSE -->
+                    <div class="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-5 flex flex-col shadow-xl">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i data-lucide="qr-code" class="text-emerald-400"></i>
+                            <h2 class="text-sm font-semibold text-slate-200 tracking-wide">BatchTracker & QualitySense</h2>
+                        </div>
+                        <div class="flex-1 space-y-5">
+                            <div class="flex justify-between items-start pb-4 border-b border-slate-800">
+                                <div>
+                                    <p class="text-xs text-slate-400">ID Batch Saat Ini</p>
+                                    <p class="text-xl font-bold text-white tracking-wide">#PLM-8892</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-slate-400">Waktu Berjalan</p>
+                                    <p class="text-sm font-medium text-emerald-400" id="timer">02:45:10</p>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span class="text-slate-300">Estimasi Kualitas Material</span>
+                                    <span class="text-emerald-400 font-medium" id="val-quality">94%</span>
+                                </div>
+                                <div class="w-full bg-slate-900 rounded-full h-2 mb-4">
+                                    <div id="bar-quality" class="bg-emerald-500 h-2 rounded-full transition-all duration-1000" style="width: 94%"></div>
+                                </div>
+
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span class="text-slate-300">Target Kadar Air</span>
+                                    <span class="text-white font-medium">12.5%</span>
+                                </div>
+                                <div class="w-full bg-slate-900 rounded-full h-2">
+                                    <div class="bg-blue-500 h-2 rounded-full" style="width: 60%"></div>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex items-center justify-center p-3 bg-slate-900 hover:bg-slate-800 transition-colors cursor-pointer rounded-lg border border-slate-800 gap-3 group">
+                                <i data-lucide="qr-code" class="w-8 h-8 text-slate-400 group-hover:text-emerald-400 transition-colors"></i>
+                                <div class="text-sm">
+                                    <p class="text-slate-300 group-hover:text-white transition-colors">Blockchain Sync</p>
+                                    <p class="text-emerald-400 text-xs">Klik untuk Generate QR</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. ECOFLOW TRACKER -->
+                    <div class="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-5 flex flex-col shadow-xl">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i data-lucide="factory" class="text-emerald-400"></i>
+                            <h2 class="text-sm font-semibold text-slate-200 tracking-wide">EcoFlow & Energy</h2>
+                        </div>
+                        <div class="flex-1 space-y-4">
+                            <div class="bg-slate-900 p-4 rounded-lg border border-slate-800">
+                                <p class="text-xs text-slate-400 mb-2">Manajemen Bahan Baku (TKKS)</p>
+                                <div class="flex justify-between items-end">
+                                    <div>
+                                        <span class="text-2xl font-bold text-white">4,250</span>
+                                        <span class="text-xs text-slate-500 ml-1">/ 5000 Kg</span>
+                                    </div>
+                                    <span class="text-sm text-emerald-400 font-medium">85% Efisiensi</span>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-slate-900 p-4 rounded-lg border border-slate-800">
+                                <div class="flex justify-between items-center mb-2">
+                                    <div class="flex items-center gap-2">
+                                        <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+                                        <p class="text-xs text-slate-400">Konsumsi Energi Listrik</p>
+                                    </div>
+                                    <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">Optimal</span>
+                                </div>
+                                <div>
+                                    <span id="val-energy" class="text-2xl font-bold text-white">142.5</span>
+                                    <span class="text-xs text-slate-500 ml-1">kWh</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 5. PROCESS ANALYTICS & SMART ALERTS -->
+                    <div class="xl:col-span-1 grid grid-rows-2 gap-6">
+                        
+                        <!-- ANALYTICS CHART DYNAMIC -->
+                        <div class="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-5 flex flex-col shadow-xl h-full">
+                            <div class="flex items-center gap-2 mb-4">
+                                <i data-lucide="activity-square" class="text-emerald-400"></i>
+                                <h2 class="text-sm font-semibold text-slate-200 tracking-wide">Live Performance</h2>
+                            </div>
+                            <div class="flex-1 h-32 w-full flex flex-col justify-end relative mt-2">
+                                <p class="absolute top-0 left-0 text-xs text-slate-400">Tren Efisiensi Real-time</p>
+                                <!-- Dynamic SVG Line Chart -->
+                                <svg viewBox="0 0 100 40" class="w-full h-24 preserve-3d overflow-visible">
+                                    <defs>
+                                        <linearGradient id="gradientArea" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="#10b981" stop-opacity="0.3" />
+                                            <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path id="chart-area" d="M0,40 L0,25 L15,20 L30,28 L45,15 L60,18 L75,10 L90,15 L100,5 L100,40 Z" fill="url(#gradientArea)" class="transition-all duration-500" />
+                                    <polyline id="chart-line" points="0,25 15,20 30,28 45,15 60,18 75,10 90,15 100,5" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="transition-all duration-500" />
+                                </svg>
+                            </div>
+                        </div>
+
+                        <!-- SMART ALERTS -->
+                        <div class="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-5 flex flex-col shadow-xl h-full overflow-hidden">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="alert-triangle" class="text-emerald-400"></i>
+                                    <h2 class="text-sm font-semibold text-slate-200 tracking-wide">SmartAlert Log</h2>
+                                </div>
+                                <span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">Live</span>
+                            </div>
+                            <div id="alert-log-container" class="flex-1 flex flex-col gap-3 overflow-y-auto pr-1 pb-2 h-36 custom-scrollbar">
+                                <!-- Log Items -->
+                                <div class="flex gap-3 items-start border-l-2 pl-3 py-1" style="border-color: #10b981">
+                                    <div class="mt-0.5"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-500"></i></div>
+                                    <div>
+                                        <p class="text-sm text-slate-200 leading-tight">Sistem diinisiasi. Semua sensor normal.</p>
+                                        <p class="text-[10px] text-slate-500 mt-1">Baru saja</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 2: ANALYTICS HUB (Full Feature Dummy) -->
+            <div id="view-analytics" class="tab-content hidden pb-10">
+                
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 shadow-xl flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-slate-400 mb-1">Total Produksi (Bulan Ini)</p>
+                            <h3 class="text-2xl font-bold text-white">12,450 <span class="text-sm font-normal text-slate-500">Rol Bioplastik</span></h3>
+                        </div>
+                        <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-400"><i data-lucide="trending-up" class="w-6 h-6"></i></div>
+                    </div>
+                    <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 shadow-xl flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-slate-400 mb-1">Rata-rata Efisiensi Ekstraksi</p>
+                            <h3 class="text-2xl font-bold text-white">88.2 <span class="text-sm font-normal text-slate-500">% Yield</span></h3>
+                        </div>
+                        <div class="p-3 bg-blue-500/10 rounded-xl text-blue-400"><i data-lucide="activity" class="w-6 h-6"></i></div>
+                    </div>
+                    <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 shadow-xl flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-slate-400 mb-1">Jejak Karbon Tereduksi</p>
+                            <h3 class="text-2xl font-bold text-emerald-400">4,120 <span class="text-sm font-normal text-slate-500">kg CO₂</span></h3>
+                        </div>
+                        <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-400"><i data-lucide="leaf" class="w-6 h-6"></i></div>
+                    </div>
+                </div>
+
+                <!-- Charts Area -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- Bar Chart: Monthly Production -->
+                    <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 shadow-xl lg:col-span-2">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-lg font-semibold text-white">Produksi Bioplastik (6 Bulan Terakhir)</h2>
+                            <select class="bg-slate-900 border border-slate-700 text-slate-300 text-sm rounded focus:ring-emerald-500 focus:border-emerald-500 block p-2">
+                                <option>2026</option>
+                                <option>2025</option>
+                            </select>
+                        </div>
+                        <div class="h-64 w-full flex items-end justify-between gap-2 px-2 pb-6 relative border-b border-slate-700">
+                            <!-- Y-Axis Labels -->
+                            <div class="absolute left-0 bottom-6 flex flex-col justify-between h-full text-xs text-slate-500">
+                                <span>3k</span><span>2k</span><span>1k</span><span>0</span>
+                            </div>
+                            
+                            <!-- Bars (Dummy SVG/Div) -->
+                            <div class="w-1/6 flex flex-col items-center justify-end h-full ml-6">
+                                <div class="w-full max-w-[40px] bg-emerald-500/80 rounded-t-sm hover:bg-emerald-400 transition-colors" style="height: 45%;"></div>
+                                <span class="text-xs text-slate-400 mt-2">Jan</span>
+                            </div>
+                            <div class="w-1/6 flex flex-col items-center justify-end h-full">
+                                <div class="w-full max-w-[40px] bg-emerald-500/80 rounded-t-sm hover:bg-emerald-400 transition-colors" style="height: 60%;"></div>
+                                <span class="text-xs text-slate-400 mt-2">Feb</span>
+                            </div>
+                            <div class="w-1/6 flex flex-col items-center justify-end h-full">
+                                <div class="w-full max-w-[40px] bg-emerald-500/80 rounded-t-sm hover:bg-emerald-400 transition-colors" style="height: 55%;"></div>
+                                <span class="text-xs text-slate-400 mt-2">Mar</span>
+                            </div>
+                            <div class="w-1/6 flex flex-col items-center justify-end h-full">
+                                <div class="w-full max-w-[40px] bg-emerald-500/80 rounded-t-sm hover:bg-emerald-400 transition-colors" style="height: 75%;"></div>
+                                <span class="text-xs text-slate-400 mt-2">Apr</span>
+                            </div>
+                            <div class="w-1/6 flex flex-col items-center justify-end h-full">
+                                <div class="w-full max-w-[40px] bg-emerald-500/80 rounded-t-sm hover:bg-emerald-400 transition-colors" style="height: 85%;"></div>
+                                <span class="text-xs text-slate-400 mt-2">Mei</span>
+                            </div>
+                            <div class="w-1/6 flex flex-col items-center justify-end h-full">
+                                <div class="w-full max-w-[40px] bg-emerald-400 rounded-t-sm animate-pulse" style="height: 95%;"></div>
+                                <span class="text-xs text-emerald-400 mt-2 font-bold">Jun</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Material Usage Breakdown -->
+                    <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 shadow-xl flex flex-col">
+                        <h2 class="text-lg font-semibold text-white mb-6">Komposisi Material</h2>
+                        <div class="flex-1 flex flex-col items-center justify-center">
+                            <!-- CSS Donut Chart Simulation -->
+                            <div class="relative w-40 h-40 rounded-full flex items-center justify-center mb-6" style="background: conic-gradient(#10b981 0% 75%, #3b82f6 75% 90%, #f59e0b 90% 100%);">
+                                <div class="w-28 h-28 bg-slate-800 rounded-full absolute flex items-center justify-center flex-col">
+                                    <span class="text-2xl font-bold text-white">75%</span>
+                                    <span class="text-[10px] text-slate-400">Nanoselulosa</span>
+                                </div>
+                            </div>
+                            <div class="w-full space-y-3">
+                                <div class="flex items-center justify-between text-sm">
+                                    <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-500"></span><span class="text-slate-300">Nanoselulosa TKKS</span></div>
+                                    <span class="font-medium">75%</span>
+                                </div>
+                                <div class="flex items-center justify-between text-sm">
+                                    <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-500"></span><span class="text-slate-300">Pemplastis Alami</span></div>
+                                    <span class="font-medium">15%</span>
+                                </div>
+                                <div class="flex items-center justify-between text-sm">
+                                    <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-500"></span><span class="text-slate-300">Aditif Biosensor</span></div>
+                                    <span class="font-medium">10%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- VIEW 3: BATCH LOG (Full Feature Dummy) -->
+            <div id="view-batch" class="tab-content hidden pb-10">
+                <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl shadow-xl overflow-hidden flex flex-col h-full">
+                    
+                    <!-- Toolbar -->
+                    <div class="p-5 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
+                        <h2 class="text-lg font-semibold text-white">Logistik & Manajemen Batch</h2>
+                        <div class="flex gap-3 w-full sm:w-auto">
+                            <div class="relative w-full sm:w-64">
+                                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                    <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <input type="text" class="bg-slate-900 border border-slate-700 text-slate-200 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-full pl-10 p-2.5" placeholder="Cari ID Batch...">
+                            </div>
+                            <button class="bg-emerald-600 hover:bg-emerald-700 text-white p-2.5 rounded-lg transition-colors flex items-center gap-2 shrink-0">
+                                <i data-lucide="filter" class="w-4 h-4"></i> <span class="hidden sm:block text-sm">Filter</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Table -->
+                    <div class="overflow-x-auto w-full">
+                        <table class="w-full text-sm text-left text-slate-400">
+                            <thead class="text-xs text-slate-300 uppercase bg-slate-900/50 border-b border-slate-700">
+                                <tr>
+                                    <th scope="col" class="px-6 py-4 rounded-tl-lg">ID Batch</th>
+                                    <th scope="col" class="px-6 py-4">Waktu Selesai</th>
+                                    <th scope="col" class="px-6 py-4">Status Produksi</th>
+                                    <th scope="col" class="px-6 py-4">Kualitas</th>
+                                    <th scope="col" class="px-6 py-4 text-center rounded-tr-lg">Aksi (QR / Hash)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="bg-slate-800/30 border-b border-slate-700/50 hover:bg-slate-800/80 transition-colors">
+                                    <td class="px-6 py-4 font-medium text-white">#PLM-8891</td>
+                                    <td class="px-6 py-4">23 Apr 2026, 08:30 WIB</td>
+                                    <td class="px-6 py-4">
+                                        <span class="bg-emerald-500/10 text-emerald-400 text-xs font-medium px-2.5 py-1 rounded border border-emerald-500/20">Selesai & Tersinkronisasi</span>
+                                    </td>
+                                    <td class="px-6 py-4">95.2% (Grade A)</td>
+                                    <td class="px-6 py-4 flex justify-center gap-2">
+                                        <button class="text-slate-400 hover:text-emerald-400" title="Lihat QR Code"><i data-lucide="qr-code" class="w-5 h-5"></i></button>
+                                        <button class="text-slate-400 hover:text-blue-400" title="Lihat Tx Hash"><i data-lucide="link" class="w-5 h-5"></i></button>
+                                    </td>
+                                </tr>
+                                <tr class="bg-slate-800/30 border-b border-slate-700/50 hover:bg-slate-800/80 transition-colors">
+                                    <td class="px-6 py-4 font-medium text-white">#PLM-8890</td>
+                                    <td class="px-6 py-4">22 Apr 2026, 16:15 WIB</td>
+                                    <td class="px-6 py-4">
+                                        <span class="bg-emerald-500/10 text-emerald-400 text-xs font-medium px-2.5 py-1 rounded border border-emerald-500/20">Selesai & Tersinkronisasi</span>
+                                    </td>
+                                    <td class="px-6 py-4">94.8% (Grade A)</td>
+                                    <td class="px-6 py-4 flex justify-center gap-2">
+                                        <button class="text-slate-400 hover:text-emerald-400"><i data-lucide="qr-code" class="w-5 h-5"></i></button>
+                                        <button class="text-slate-400 hover:text-blue-400"><i data-lucide="link" class="w-5 h-5"></i></button>
+                                    </td>
+                                </tr>
+                                <tr class="bg-slate-800/30 border-b border-slate-700/50 hover:bg-slate-800/80 transition-colors">
+                                    <td class="px-6 py-4 font-medium text-white">#PLM-8889</td>
+                                    <td class="px-6 py-4">22 Apr 2026, 11:00 WIB</td>
+                                    <td class="px-6 py-4">
+                                        <span class="bg-amber-500/10 text-amber-400 text-xs font-medium px-2.5 py-1 rounded border border-amber-500/20">Pengecekan Manual</span>
+                                    </td>
+                                    <td class="px-6 py-4 text-amber-400">88.5% (Grade B)</td>
+                                    <td class="px-6 py-4 flex justify-center gap-2">
+                                        <button class="text-slate-600 cursor-not-allowed"><i data-lucide="qr-code" class="w-5 h-5"></i></button>
+                                        <button class="text-slate-600 cursor-not-allowed"><i data-lucide="link" class="w-5 h-5"></i></button>
+                                    </td>
+                                </tr>
+                                <tr class="bg-slate-800/30 border-b border-slate-700/50 hover:bg-slate-800/80 transition-colors">
+                                    <td class="px-6 py-4 font-medium text-white">#PLM-8888</td>
+                                    <td class="px-6 py-4">21 Apr 2026, 14:20 WIB</td>
+                                    <td class="px-6 py-4">
+                                        <span class="bg-emerald-500/10 text-emerald-400 text-xs font-medium px-2.5 py-1 rounded border border-emerald-500/20">Selesai & Tersinkronisasi</span>
+                                    </td>
+                                    <td class="px-6 py-4">96.1% (Grade A+)</td>
+                                    <td class="px-6 py-4 flex justify-center gap-2">
+                                        <button class="text-slate-400 hover:text-emerald-400"><i data-lucide="qr-code" class="w-5 h-5"></i></button>
+                                        <button class="text-slate-400 hover:text-blue-400"><i data-lucide="link" class="w-5 h-5"></i></button>
+                                    </td>
+                                </tr>
+                                <tr class="bg-slate-800/30 border-b border-slate-700/50 hover:bg-slate-800/80 transition-colors">
+                                    <td class="px-6 py-4 font-medium text-white">#PLM-8887</td>
+                                    <td class="px-6 py-4">21 Apr 2026, 09:45 WIB</td>
+                                    <td class="px-6 py-4">
+                                        <span class="bg-emerald-500/10 text-emerald-400 text-xs font-medium px-2.5 py-1 rounded border border-emerald-500/20">Selesai & Tersinkronisasi</span>
+                                    </td>
+                                    <td class="px-6 py-4">93.0% (Grade A)</td>
+                                    <td class="px-6 py-4 flex justify-center gap-2">
+                                        <button class="text-slate-400 hover:text-emerald-400"><i data-lucide="qr-code" class="w-5 h-5"></i></button>
+                                        <button class="text-slate-400 hover:text-blue-400"><i data-lucide="link" class="w-5 h-5"></i></button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="p-5 flex justify-center items-center">
+                        <button class="text-emerald-400 hover:text-emerald-300 text-sm font-medium">Muat Lebih Banyak Data...</button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- VIEW 4: SETTINGS (Full Feature Dummy) -->
+            <div id="view-settings" class="tab-content hidden pb-10">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
+                    
+                    <!-- Card 1: Toleransi Sensor -->
+                    <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 shadow-xl">
+                        <div class="flex items-center gap-2 mb-6">
+                            <i data-lucide="sliders" class="text-emerald-400"></i>
+                            <h2 class="text-lg font-semibold text-white">Kalibrasi Toleransi Sensor</h2>
+                        </div>
+                        
+                        <div class="space-y-5">
+                            <div>
+                                <label class="flex justify-between text-sm font-medium text-slate-300 mb-1">
+                                    <span>Batas Maksimal Suhu Reaktor</span>
+                                    <span class="text-emerald-400">86.5 °C</span>
+                                </label>
+                                <input type="range" min="80" max="100" value="86.5" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+                            </div>
+                            
+                            <div>
+                                <label class="flex justify-between text-sm font-medium text-slate-300 mb-1">
+                                    <span>Target Kelembaban Ekstraksi</span>
+                                    <span class="text-emerald-400">42 %</span>
+                                </label>
+                                <input type="range" min="30" max="60" value="42" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+                            </div>
+                            
+                            <div>
+                                <label class="flex justify-between text-sm font-medium text-slate-300 mb-1">
+                                    <span>Ambang Batas Tekanan (Peringatan)</span>
+                                    <span class="text-amber-400">1.30 Bar</span>
+                                </label>
+                                <input type="range" min="1" max="2" step="0.1" value="1.3" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Preferensi Sistem -->
+                    <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 shadow-xl">
+                        <div class="flex items-center gap-2 mb-6">
+                            <i data-lucide="settings-2" class="text-emerald-400"></i>
+                            <h2 class="text-lg font-semibold text-white">Preferensi Sistem & Notifikasi</h2>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <!-- Toggle 1 -->
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-white">Otomasi Kalibrasi Sensor</p>
+                                    <p class="text-xs text-slate-400">Sistem menyesuaikan sensor otomatis setiap jam.</p>
+                                </div>
+                                <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                    <input type="checkbox" name="toggle" id="toggle1" checked class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer transition-all duration-300 z-10"/>
+                                    <label for="toggle1" class="toggle-label block overflow-hidden h-5 rounded-full bg-slate-600 cursor-pointer transition-colors duration-300"></label>
+                                </div>
+                            </div>
+                            
+                            <!-- Toggle 2 -->
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-white">SmartAlert Mode Kritis</p>
+                                    <p class="text-xs text-slate-400">Hanya tampilkan notifikasi untuk status Error/Warning.</p>
+                                </div>
+                                <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                    <input type="checkbox" name="toggle" id="toggle2" class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer transition-all duration-300 z-10"/>
+                                    <label for="toggle2" class="toggle-label block overflow-hidden h-5 rounded-full bg-slate-600 cursor-pointer transition-colors duration-300"></label>
+                                </div>
+                            </div>
+                            
+                            <!-- Toggle 3 -->
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-white">Auto-Sync Blockchain</p>
+                                    <p class="text-xs text-slate-400">Catat setiap batch langsung ke jaringan Blockchain (Traceability).</p>
+                                </div>
+                                <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                    <input type="checkbox" name="toggle" id="toggle3" checked class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer transition-all duration-300 z-10"/>
+                                    <label for="toggle3" class="toggle-label block overflow-hidden h-5 rounded-full bg-slate-600 cursor-pointer transition-colors duration-300"></label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Blockchain API -->
+                    <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 shadow-xl md:col-span-2">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i data-lucide="link" class="text-emerald-400"></i>
+                            <h2 class="text-lg font-semibold text-white">Koneksi API Blockchain</h2>
+                        </div>
+                        <p class="text-sm text-slate-400 mb-4">Pengaturan jaringan *Smart Contract* untuk menjamin transparansi rantai pasok (Traceability) bahan biomassa TKKS ke konsumen.</p>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-300">RPC Endpoint URL</label>
+                                <input type="text" class="bg-slate-900 border border-slate-700 text-slate-300 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-full p-2.5" value="https://mainnet.infura.io/v3/palmora-trace" disabled>
+                            </div>
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-300">Smart Contract Address</label>
+                                <input type="text" class="bg-slate-900 border border-slate-700 text-slate-300 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-full p-2.5" value="0x7a2...b8f9e" disabled>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-end mt-6">
+                            <button onclick="saveSettings()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-5 rounded-lg transition-colors flex items-center gap-2">
+                                <i data-lucide="save" class="w-4 h-4"></i> Simpan Konfigurasi
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- TOAST NOTIFICATION CONTAINER (Superpower 3) -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <!-- LOGIC DASHBOARD -->
+    <script>
+        // Inisialisasi ikon Lucide
+        lucide.createIcons();
+
+        // --- STATE VARIABLES ---
+        let isSystemOn = true;
+        let isAutoMode = true;
+        let simInterval;
+        let chartPoints = [25, 20, 28, 15, 18, 10, 15, 5]; // Data awal Y axis untuk chart
+        
+        let sensors = {
+            temp: 85.4,
+            humidity: 42.1,
+            ph: 6.8,
+            pressure: 1.2
+        };
+
+        // --- NAVIGATION & SIDEBAR LOGIC ---
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            
+            if (sidebar.classList.contains('-translate-x-full')) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function switchTab(viewId, btnElement) {
+            // Sembunyikan semua tab content
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('block');
+            });
+            // Tampilkan yang dituju
+            document.getElementById(viewId).classList.remove('hidden');
+            document.getElementById(viewId).classList.add('block');
+
+            // Update style tombol navbar
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = "nav-btn w-full flex items-center px-4 py-3 rounded-xl transition-all text-slate-500 hover:bg-slate-800 hover:text-slate-300 justify-start";
+            });
+            btnElement.className = "nav-btn w-full flex items-center px-4 py-3 rounded-xl transition-all bg-emerald-500/10 text-emerald-400 justify-start";
+
+            // Update Header Title
+            const titleMap = {
+                'view-dashboard': 'SmartControl Dashboard',
+                'view-analytics': 'Analytics Hub',
+                'view-batch': 'Batch & Logistik',
+                'view-settings': 'Pengaturan Sistem'
+            };
+            document.getElementById('header-title').innerText = titleMap[viewId];
+
+            // Tutup sidebar jika di mobile
+            if (window.innerWidth < 1024) {
+                toggleSidebar();
+            }
+            
+            // Re-render icons if needed
+            lucide.createIcons();
+        }
+
+        // --- SUPERPOWER: FULLSCREEN TOGGLE ---
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    showToast(`Error: ${err.message}`, 'error');
+                });
+                document.getElementById('icon-fullscreen').setAttribute('data-lucide', 'minimize');
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                    document.getElementById('icon-fullscreen').setAttribute('data-lucide', 'maximize');
+                }
+            }
+            lucide.createIcons();
+        }
+
+        // --- SUPERPOWER: EXPORT DATA ---
+        function exportData() {
+            const btn = document.getElementById('icon-export');
+            btn.setAttribute('data-lucide', 'loader-2');
+            btn.classList.add('animate-spin');
+            lucide.createIcons();
+
+            showToast('Mengekstrak data sensor 24 jam terakhir...', 'info');
+
+            setTimeout(() => {
+                btn.classList.remove('animate-spin');
+                btn.setAttribute('data-lucide', 'check');
+                lucide.createIcons();
+                showToast('Laporan_PALMORA_Export.csv berhasil diunduh.', 'success');
+                
+                setTimeout(() => {
+                    btn.setAttribute('data-lucide', 'download');
+                    lucide.createIcons();
+                }, 2000);
+            }, 1500);
+        }
+
+        function saveSettings() {
+            showToast('Pengaturan sistem berhasil disimpan dan diterapkan.', 'success');
+        }
+
+        // --- SUPERPOWER: TOAST NOTIFICATIONS ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let colorClass, iconName;
+            switch(type) {
+                case 'success': colorClass = 'border-emerald-500 text-emerald-400'; iconName = 'check-circle'; break;
+                case 'warning': colorClass = 'border-amber-500 text-amber-400'; iconName = 'alert-triangle'; break;
+                case 'error': colorClass = 'border-red-500 text-red-400'; iconName = 'x-octagon'; break;
+                default: colorClass = 'border-blue-500 text-blue-400'; iconName = 'info'; break;
+            }
+
+            toast.className = `pointer-events-auto bg-slate-800 border-l-4 ${colorClass} p-4 rounded shadow-2xl flex items-center gap-3 toast-enter w-72`;
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" class="w-5 h-5 shrink-0"></i>
+                <p class="text-sm text-slate-200 leading-tight">${message}</p>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            // Auto hapus setelah 4 detik
+            setTimeout(() => {
+                toast.classList.replace('toast-enter', 'toast-exit');
+                setTimeout(() => toast.remove(), 500);
+            }, 4000);
+
+            // Tambahkan juga ke Log di dashboard
+            addLogToDashboard(message, type);
+        }
+
+        function addLogToDashboard(message, type) {
+            const logContainer = document.getElementById('alert-log-container');
+            if(!logContainer) return;
+
+            let colorCode, iconName;
+            switch(type) {
+                case 'success': colorCode = '#10b981'; iconName = 'check-circle'; break;
+                case 'warning': colorCode = '#f59e0b'; iconName = 'alert-triangle'; break;
+                case 'error': colorCode = '#ef4444'; iconName = 'alert-triangle'; break;
+                default: colorCode = '#3b82f6'; iconName = 'activity'; break;
+            }
+
+            const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            
+            const logItem = document.createElement('div');
+            logItem.className = 'flex gap-3 items-start border-l-2 pl-3 py-1';
+            logItem.style.borderColor = colorCode;
+            logItem.innerHTML = `
+                <div class="mt-0.5"><i data-lucide="${iconName}" class="w-4 h-4" style="color: ${colorCode}"></i></div>
+                <div>
+                    <p class="text-sm text-slate-200 leading-tight">${message}</p>
+                    <p class="text-[10px] text-slate-500 mt-1">${time}</p>
+                </div>
+            `;
+            
+            logContainer.prepend(logItem);
+            lucide.createIcons();
+            
+            // Batasi max 10 log
+            if(logContainer.children.length > 10) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+
+        // --- REAL-TIME SIMULATION & DYNAMIC CHART ---
+        function updateDynamicChart() {
+            if(!isSystemOn) return;
+
+            // Generate Y value baru (0-40, 0 ada di atas, 40 di bawah dalam SVG)
+            // Nilai ideal sekitar tengah (20). Jika error akan spike.
+            let newY = 20 + (Math.random() * 10 - 5); 
+            
+            // Geser data lama
+            chartPoints.shift();
+            chartPoints.push(newY);
+
+            // Bangun string koordinat SVG
+            let pointString = "";
+            let pathString = "M0,40 "; // start point area
+            
+            let xStep = 100 / (chartPoints.length - 1); // rentang 0-100 (lebar SVG viewBox)
+            
+            chartPoints.forEach((y, i) => {
+                let x = (i * xStep).toFixed(1);
+                pointString += `${x},${y.toFixed(1)} `;
+                pathString += `L${x},${y.toFixed(1)} `;
+            });
+            
+            pathString += "L100,40 Z"; // tutup path ke bawah
+
+            document.getElementById('chart-line').setAttribute('points', pointString.trim());
+            document.getElementById('chart-area').setAttribute('d', pathString);
+        }
+
+        function startSimulation() {
+            // Update Timer Fake
+            setInterval(() => {
+                if(!isSystemOn) return;
+                let t = document.getElementById('timer').innerText.split(':');
+                let s = parseInt(t[2]) + 1; let m = parseInt(t[1]); let h = parseInt(t[0]);
+                if(s > 59) { s = 0; m++; }
+                if(m > 59) { m = 0; h++; }
+                document.getElementById('timer').innerText = 
+                    `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+            }, 1000);
+
+            // Main Sensor Simulation Loop
+            simInterval = setInterval(() => {
+                if (!isSystemOn) return;
+
+                // Random fluktuasi
+                sensors.temp += (Math.random() * 0.8 - 0.4);
+                sensors.humidity += (Math.random() * 1.2 - 0.6);
+                sensors.ph = Math.min(Math.max(sensors.ph + (Math.random() * 0.1 - 0.05), 0), 14);
+                sensors.pressure += (Math.random() * 0.08 - 0.04);
+                
+                // Variasi Kualitas
+                let q = 94 + (Math.random() * 2 - 1);
+                document.getElementById('val-quality').innerText = q.toFixed(1) + '%';
+                document.getElementById('bar-quality').style.width = q + '%';
+
+                updateSensorDisplays();
+                updateDynamicChart();
+
+                // Logic Anomali -> Trigger Toast (Superpower)
+                if(sensors.temp > 86.5) {
+                    showToast('Peringatan: Suhu Reaktor mendekati batas kritis (86.5°C+)', 'warning');
+                    document.getElementById('badge-temp').innerText = 'KRITIS';
+                    document.getElementById('badge-temp').className = "text-[9px] lg:text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-full bg-red-900/50 text-red-400";
+                    document.getElementById('card-temp').classList.replace('sensor-on-emerald', 'sensor-on-amber');
+                } else {
+                    document.getElementById('badge-temp').innerText = 'Normal';
+                    document.getElementById('badge-temp').className = "text-[9px] lg:text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-full bg-slate-900/50";
+                    document.getElementById('card-temp').classList.replace('sensor-on-amber', 'sensor-on-emerald');
+                }
+
+                if(sensors.pressure > 1.3) {
+                    showToast('AutoProcess: Menurunkan tekanan ruang pompa.', 'info');
+                    sensors.pressure -= 0.1; // auto correct
+                }
+
+            }, 3000);
+        }
+
+        function updateSensorDisplays() {
+            if (isSystemOn) {
+                document.getElementById('val-temp').innerText = sensors.temp.toFixed(1);
+                document.getElementById('val-hum').innerText = sensors.humidity.toFixed(1);
+                document.getElementById('val-ph').innerText = sensors.ph.toFixed(1);
+                document.getElementById('val-press').innerText = sensors.pressure.toFixed(2);
+            } else {
+                ['temp', 'hum', 'ph', 'press'].forEach(id => {
+                    document.getElementById(`val-${id}`).innerText = '--';
+                });
+            }
+        }
+
+        // --- SYSTEM POWER TOGGLE ---
+        function toggleSystem() {
+            isSystemOn = !isSystemOn;
+            
+            const btnPower = document.getElementById('btn-power');
+            const iconPower = document.getElementById('icon-power');
+            const txtStatus = document.getElementById('text-sys-status');
+            const iconAuto = document.getElementById('icon-auto');
+            const valEnergy = document.getElementById('val-energy');
+
+            if (isSystemOn) {
+                btnPower.className = "w-24 h-24 rounded-full flex items-center justify-center mb-6 transition-all duration-300 shadow-lg border-4 bg-emerald-500 border-emerald-400/30 text-white shadow-emerald-500/20 hover:scale-105 active:scale-95";
+                iconPower.classList.add('animate-pulse');
+                txtStatus.innerText = "SISTEM AKTIF";
+                valEnergy.innerText = "142.5";
+                if(isAutoMode) iconAuto.classList.add('animate-spin-slow');
+                
+                showToast('Sistem dihidupkan ulang. Kalibrasi sensor...', 'success');
+                setSensorUIState('on');
+                updateSensorDisplays();
+            } else {
+                btnPower.className = "w-24 h-24 rounded-full flex items-center justify-center mb-6 transition-all duration-300 shadow-lg border-4 bg-slate-800 border-slate-700 text-slate-400 hover:scale-105 active:scale-95";
+                iconPower.classList.remove('animate-pulse');
+                txtStatus.innerText = "STANDBY";
+                valEnergy.innerText = "1.2";
+                iconAuto.classList.remove('animate-spin-slow');
+                
+                showToast('Proses dihentikan. Memasuki mode Standby.', 'warning');
+                setSensorUIState('off');
+                updateSensorDisplays();
+                
+                // Flatten chart to zero (bottom of SVG)
+                let pointString = ""; let pathString = "M0,40 ";
+                chartPoints = chartPoints.map(() => 39); // set to almost bottom
+                chartPoints.forEach((y, i) => {
+                    let x = (i * (100/(chartPoints.length-1))).toFixed(1);
+                    pointString += `${x},${y} `; pathString += `L${x},${y} `;
+                });
+                pathString += "L100,40 Z";
+                document.getElementById('chart-line').setAttribute('points', pointString.trim());
+                document.getElementById('chart-area').setAttribute('d', pathString);
+            }
+        }
+
+        function setSensorUIState(state) {
+            const temp = document.getElementById('card-temp');
+            const hum = document.getElementById('card-hum');
+            const ph = document.getElementById('card-ph');
+            const press = document.getElementById('card-press');
+            const badges = ['badge-temp', 'badge-hum', 'badge-press', 'badge-ph'];
+            const icons = ['icon-temp', 'icon-hum', 'icon-press', 'icon-ph'];
+            const labelsText = ['label-temp', 'label-hum', 'label-press', 'label-ph', 'unit-temp', 'unit-hum', 'unit-press', 'unit-ph', 'val-temp', 'val-hum', 'val-press', 'val-ph'];
+
+            if(state === 'on') {
+                temp.className = "rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-on-emerald";
+                hum.className = "rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-on-emerald";
+                ph.className = "rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-on-emerald";
+                press.className = "rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-on-amber";
+                
+                badges.forEach(id => document.getElementById(id).style.display = 'block');
+                icons.forEach(id => document.getElementById(id).classList.remove('text-slate-600'));
+                
+                labelsText.forEach(id => {
+                    let el = document.getElementById(id);
+                    if(id.startsWith('val-')) { el.classList.remove('text-slate-600'); el.classList.add('text-white'); }
+                    else { el.classList.remove('text-slate-600', 'text-slate-700'); el.classList.add('text-slate-400'); }
+                });
+            } else {
+                [temp, hum, ph, press].forEach(el => {
+                    el.className = "rounded-xl border p-3 lg:p-4 flex flex-col justify-between transition-colors duration-500 sensor-off";
+                });
+                
+                badges.forEach(id => document.getElementById(id).style.display = 'none');
+                icons.forEach(id => document.getElementById(id).classList.add('text-slate-600'));
+
+                labelsText.forEach(id => {
+                    let el = document.getElementById(id);
+                    if(id.startsWith('val-')) { el.classList.remove('text-white'); el.classList.add('text-slate-600'); }
+                    else { el.classList.remove('text-slate-400'); el.classList.add(id.startsWith('unit-') ? 'text-slate-700' : 'text-slate-600'); }
+                });
+            }
+        }
+
+        function setMode(auto) {
+            isAutoMode = auto;
+            const slider = document.getElementById('slider-mode');
+            const btnManual = document.getElementById('btn-manual');
+            const btnAuto = document.getElementById('btn-auto');
+            const iconAuto = document.getElementById('icon-auto');
+
+            if (isAutoMode) {
+                slider.classList.replace('translate-x-0', 'translate-x-full');
+                btnManual.className = "flex-1 z-10 py-1.5 text-sm font-medium transition-colors text-slate-400 hover:text-slate-200";
+                btnAuto.className = "flex-1 z-10 py-1.5 text-sm font-medium transition-colors flex items-center justify-center gap-1.5 text-emerald-400";
+                if(isSystemOn) iconAuto.classList.add('animate-spin-slow');
+                showToast('Dialihkan ke Mode Otomatis IoT', 'info');
+            } else {
+                slider.classList.replace('translate-x-full', 'translate-x-0');
+                btnManual.className = "flex-1 z-10 py-1.5 text-sm font-medium transition-colors text-white";
+                btnAuto.className = "flex-1 z-10 py-1.5 text-sm font-medium transition-colors flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200";
+                iconAuto.classList.remove('animate-spin-slow');
+                showToast('Dialihkan ke Mode Kontrol Manual', 'warning');
+            }
+        }
+
+        // Init
+        startSimulation();
+
+    </script>
+</body>
+</html>
